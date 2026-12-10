@@ -1,0 +1,17 @@
+services:
+  doc-assistant:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Sin estas variables funciona en modo local gratuito (TF-IDF).
+      # Descomenta y rellena para embeddings/LLM compatibles con OpenAI:
+      # OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      # EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      # LLM_MODEL: ${LLM_MODEL:-}
+      MAX_UPLOAD_MB: "10"
+    volumes:
+      - doc-data:/app/data
+
+volumes:
+  doc-data:

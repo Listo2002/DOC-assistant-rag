@@ -1,0 +1,20 @@
+FACTURA DE EJEMPLO (datos ficticios, solo para pruebas)
+
+Emisor: Talleres Nórdica S.L. — CIF B-00000000
+Cliente: Comercial del Sur S.A.
+Número de factura: 2026-0142
+Fecha de emisión: 15 de noviembre de 2026
+Fecha de vencimiento: 15 de diciembre de 2026
+
+Conceptos:
+- Mantenimiento anual de maquinaria: 1.200,00 euros
+- Repuestos y piezas: 340,50 euros
+- Desplazamiento técnico (2 visitas): 180,00 euros
+
+Base imponible: 1.720,50 euros
+IVA (21 %): 361,31 euros
+Total a pagar: 2.081,81 euros
+
+Condiciones de pago: transferencia bancaria a 30 días. En caso de retraso en el
+pago se aplicará un recargo del 1 % mensual sobre el importe pendiente. Para
+cualquier duda sobre esta factura, contactar con facturacion@example.com.

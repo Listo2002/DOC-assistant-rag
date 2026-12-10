@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Asistente de documentos — RAG</title>
+<style>
+  :root{
+    --bg:#0a0f0d; --panel:#111814; --panel-2:#16201a; --border:#243129;
+    --text:#e8f0ea; --muted:#9db3a6; --accent:#34d399; --accent-ink:#06281b;
+    --danger:#f87171; --radius:14px;
+    --sans:"Inter","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.55}
+  .wrap{max-width:980px;margin:0 auto;padding:2rem 1.2rem 4rem}
+  .eyebrow{font-family:var(--mono);text-transform:uppercase;letter-spacing:.18em;font-size:.72rem;color:var(--accent)}
+  h1{font-size:2.2rem;margin:.3rem 0 .4rem;letter-spacing:-.02em}
+  h1 em{font-family:Georgia,serif;font-style:italic;font-weight:500;color:var(--accent)}
+  .sub{color:var(--muted);max-width:44rem;margin:0 0 2rem}
+  .grid{display:grid;grid-template-columns:1fr 1.4fr;gap:1.2rem;align-items:start}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:1.3rem}
+  .card h2{font-size:1rem;margin:0 0 1rem}
+  .drop{border:1.5px dashed var(--border);border-radius:var(--radius);padding:1.4rem;text-align:center;color:var(--muted);cursor:pointer;transition:border-color .2s,color .2s}
+  .drop:hover,.drop.over{border-color:var(--accent);color:var(--text)}
+  .drop strong{color:var(--accent)}
+  ul.docs{list-style:none;margin:1rem 0 0;padding:0;display:grid;gap:.6rem}
+  ul.docs li{display:flex;justify-content:space-between;gap:.8rem;align-items:center;background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:.6rem .8rem}
+  .doc-name{font-weight:650;word-break:break-all}
+  .doc-meta{font-family:var(--mono);font-size:.72rem;color:var(--muted)}
+  button{font:inherit;cursor:pointer}
+  .btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;padding:.7rem 1.5rem;font-weight:700}
+  .btn:disabled{opacity:.5;cursor:wait}
+  .btn-ghost{background:transparent;color:var(--danger);border:1px solid var(--border);border-radius:999px;padding:.3rem .8rem;font-size:.85rem}
+  textarea{width:100%;background:var(--panel-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.8rem;font:inherit;resize:vertical;min-height:4.5rem}
+  textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .row{display:flex;gap:.8rem;align-items:center;margin-top:.8rem;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:.88rem}
+  .answer{margin-top:1.2rem;background:var(--panel-2);border:1px solid var(--border);border-radius:var(--radius);padding:1.1rem;display:none}
+  .answer.visible{display:block}
+  .badges{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:.7rem}
+  .badge{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.1em;border:1px solid var(--border);border-radius:999px;padding:.2rem .6rem;color:var(--muted)}
+  .badge b{color:var(--accent)}
+  .citations{display:grid;gap:.7rem;margin-top:1rem}
+  .cite{border-left:3px solid var(--accent);background:var(--panel);border-radius:0 10px 10px 0;padding:.7rem .9rem}
+  .cite-head{font-family:var(--mono);font-size:.75rem;color:var(--accent);margin-bottom:.3rem}
+  .cite p{margin:0;color:var(--muted);font-size:.92rem}
+  .error{color:var(--danger);margin-top:.8rem;display:none}
+  .empty{color:var(--muted);font-size:.92rem}
+  footer{margin-top:2.5rem;color:var(--muted);font-size:.88rem}
+  footer a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">RAG · TF-IDF local · citas verificables</p>
+  <h1>Pregunta a tus <em>documentos</em></h1>
+  <p class="sub">Sube PDF, TXT o Markdown y haz preguntas. La respuesta se construye
+  solo desde tus documentos y cada afirmación lleva su fuente. Sin clave de API funciona
+  en modo local gratuito (TF-IDF + respuesta extractiva).</p>
+
+  <div class="grid">
+    <section class="card" aria-label="Documentos">
+      <h2>Documentos</h2>
+      <div class="drop" id="drop" role="button" tabindex="0" aria-label="Subir documento">
+        Arrastra un archivo o <strong>haz clic para elegirlo</strong><br>
+        <span class="hint">PDF, TXT o MD · máximo 10 MB</span>
+      </div>
+      <input type="file" id="fileInput" accept=".pdf,.txt,.md,.markdown" hidden>
+      <p class="error" id="uploadError"></p>
+      <ul class="docs" id="docList"></ul>
+      <p class="empty" id="docEmpty">Todavía no hay documentos. Prueba con los de la carpeta <code>samples/</code>.</p>
+    </section>
+
+    <section class="card" aria-label="Preguntar">
+      <h2>Preguntar</h2>
+      <textarea id="question" placeholder="Ej.: ¿Cuántos días de vacaciones hay y cómo se solicitan?"></textarea>
+      <div class="row">
+        <button class="btn" id="askBtn">Preguntar</button>
+        <span class="hint" id="statsHint"></span>
+      </div>
+      <p class="error" id="askError"></p>
+      <div class="answer" id="answerBox" aria-live="polite">
+        <div class="badges" id="badges"></div>
+        <p id="answerText" style="margin:0"></p>
+        <div class="citations" id="citations"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    API documentada en <a href="/docs">/docs</a> · Proyecto de
+    <a href="https://github.com/Listo2002" target="_blank" rel="noopener">Javier Escudero</a> ·
+    <a href="https://cv-javier-escudero.vercel.app/" target="_blank" rel="noopener">Portfolio</a>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const drop = $("drop"), fileInput = $("fileInput");
+
+async function api(path, options) {
+  const res = await fetch(path, options);
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { detail = (await res.json()).detail || detail; } catch (e) {}
+    throw new Error(detail);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+function showError(id, message) {
+  const el = $(id);
+  el.textContent = message || "";
+  el.style.display = message ? "block" : "none";
+}
+
+async function refreshDocs() {
+  const docs = await api("/documents");
+  const stats = await api("/stats");
+  $("docEmpty").style.display = docs.length ? "none" : "block";
+  $("statsHint").textContent = docs.length
+    ? `${stats.documents} documento(s) · ${stats.chunks} fragmentos indexados`
+    : "";
+  $("docList").innerHTML = docs.map((d) => `
+    <li>
+      <div>
+        <div class="doc-name">${escapeHtml(d.name)}</div>
+        <div class="doc-meta">${d.pages} pág. · ${d.chunks} fragmentos · ${(d.size_bytes/1024).toFixed(1)} KB</div>
+      </div>
+      <button class="btn-ghost" data-delete="${d.id}" aria-label="Eliminar ${escapeHtml(d.name)}">Eliminar</button>
+    </li>`).join("");
+  document.querySelectorAll("[data-delete]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await api(`/documents/${btn.dataset.delete}`, { method: "DELETE" });
+      refreshDocs();
+    });
+  });
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+async function upload(file) {
+  if (!file) return;
+  showError("uploadError", "");
+  const form = new FormData();
+  form.append("file", file);
+  try {
+    await api("/documents", { method: "POST", body: form });
+    await refreshDocs();
+  } catch (err) {
+    showError("uploadError", err.message);
+  }
+}
+
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") fileInput.click(); });
+fileInput.addEventListener("change", () => upload(fileInput.files[0]));
+["dragover", "dragenter"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => upload(e.dataTransfer.files[0]));
+
+$("askBtn").addEventListener("click", async () => {
+  const question = $("question").value.trim();
+  showError("askError", "");
+  if (question.length < 3) { showError("askError", "Escribe una pregunta un poco más larga."); return; }
+  const btn = $("askBtn");
+  btn.disabled = true; btn.textContent = "Buscando…";
+  try {
+    const result = await api("/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, top_k: 4 }),
+    });
+    $("answerBox").classList.add("visible");
+    $("answerText").textContent = result.answer;
+    const modeLabel = { extractive: "extractiva (sin LLM)", llm: "generativa (LLM)", refusal: "sin respuesta en los documentos" }[result.mode];
+    $("badges").innerHTML =
+      `<span class="badge">recuperación <b>${result.retrieval}</b></span>` +
+      `<span class="badge">respuesta <b>${modeLabel}</b></span>` +
+      `<span class="badge">confianza <b>${result.confidence.toFixed(2)}</b></span>`;
+    $("citations").innerHTML = result.citations.map((c, i) => `
+      <div class="cite">
+        <div class="cite-head">[${i + 1}] ${escapeHtml(c.document_name)}${c.page ? ` · página ${c.page}` : ""} · fragmento ${c.chunk_index + 1} · score ${c.score.toFixed(2)}</div>
+        <p>${escapeHtml(c.snippet)}…</p>
+      </div>`).join("");
+  } catch (err) {
+    showError("askError", err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "Preguntar";
+  }
+});
+
+$("question").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) $("askBtn").click();
+});
+
+refreshDocs().catch((err) => showError("uploadError", err.message));
+</script>
+</body>
+</html>
